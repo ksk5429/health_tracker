@@ -6,6 +6,17 @@
 
 ---
 
+## 📍 Status
+
+| | |
+|---|---|
+| Stage | Paused. The data ends in April 2026 (see [Data Sources](#-data-sources)) and nothing has been added since |
+| Works today | Derived metrics, charts and the interactive pages build from the committed files (25 Dec 2026, Python 3.12, pandas 2.3, plotly 7.3) |
+| Not run | `etl.py`, because the raw Garmin files are not in the repository |
+| Last checked | 25 Dec 2026, by an AI agent; no person has checked this |
+
+---
+
 ## 📊 Key Metrics
 
 ![KPI Cards](dashboard/charts/00_kpi_cards.png)
@@ -143,6 +154,8 @@ python scripts/derived_metrics.py
 python scripts/generate_charts.py
 python scripts/generate_interactive.py
 ```
+
+Leave out `etl.py` unless the raw Garmin files are in `data/garmin/`: without them it stops with an error.
 
 ### Add New Data
 
