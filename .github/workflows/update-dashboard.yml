@@ -38,6 +38,9 @@ jobs:
       - name: Compute derived metrics
         run: python scripts/derived_metrics.py
 
+      - name: Test the blood charts
+        run: python -m unittest discover tests
+
       - name: Generate static charts
         run: python scripts/generate_charts.py
 

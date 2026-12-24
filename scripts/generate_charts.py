@@ -273,7 +273,7 @@ def chart_blood_tests():
                  color=COLORS["accent"], y=0.98)
 
     for ax, (marker, title, color, ylim, ref_lines) in zip(axes.flatten(), panels):
-        sub = df_num[df_num["marker"].str.contains(marker.split("(")[0].strip(), case=False, na=False)]
+        sub = df_num[df_num["marker"].str.startswith(marker.split("(")[0].strip(), na=False)]
         if len(sub) == 0:
             ax.text(0.5, 0.5, "No data", transform=ax.transAxes, ha="center", va="center",
                     color=COLORS["text_dim"])
@@ -781,7 +781,7 @@ def chart_blood_trajectories():
         all_dates = []
 
         # Observed data
-        obs = blood_num[blood_num["marker"].str.contains(prefix, case=False, na=False)]
+        obs = blood_num[blood_num["marker"].str.startswith(prefix, na=False)]
         if len(obs) > 0:
             ax.plot(obs["date"], obs["value"], "o", color=color, markersize=10, zorder=5)
             all_dates.extend(obs["date"].tolist())
@@ -790,7 +790,7 @@ def chart_blood_trajectories():
                             ha="center", fontsize=8, fontweight="bold", color=color)
 
         # Projected future
-        marker_proj = proj[proj["marker"].str.contains(prefix, case=False, na=False)]
+        marker_proj = proj[proj["marker"].str.startswith(prefix, na=False)]
         if len(marker_proj) > 0 and len(obs) > 0:
             marker_proj = marker_proj.sort_values("date")
             last_obs = obs["date"].max()

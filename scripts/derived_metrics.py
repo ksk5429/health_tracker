@@ -281,7 +281,7 @@ def compute_blood_trajectories(blood_df):
                 ci_lower = y_pred - t_val * se
                 ci_upper = y_pred + t_val * se
             else:
-                ci_lower = ci_upper = y_pred
+                ci_lower = ci_upper = np.nan  # two points give a line, but no interval
 
             results.append({
                 "marker": marker_name,
@@ -298,11 +298,12 @@ def compute_blood_trajectories(blood_df):
     proj_df = pd.DataFrame(results)
 
     # Flag threshold crossings
+    last_measured = df.sort_values("date").groupby("marker")["value"].last()
     alerts = []
     for marker_name, group in proj_df.groupby("marker"):
         # Check each known threshold
         for thresh_key, thresh_info in CLINICAL_THRESHOLDS.items():
-            if thresh_key.lower() not in marker_name.lower():
+            if not marker_name.startswith(thresh_key):
                 continue
 
             future = group[group["date"] > last_date]
@@ -319,7 +320,7 @@ def compute_blood_trajectories(blood_df):
                         "threshold_label": thresh_info["label"],
                         "direction": "above",
                         "projected_crossing_date": cross_date,
-                        "current_value": group[group["is_observed"]]["predicted"].iloc[-1] if any(group["is_observed"]) else None,
+                        "current_value": last_measured[marker_name],
                         "slope_per_year": group["slope_per_year"].iloc[0],
                     })
 
@@ -333,7 +334,7 @@ def compute_blood_trajectories(blood_df):
                         "threshold_label": thresh_info["label"],
                         "direction": "below",
                         "projected_crossing_date": cross_date,
-                        "current_value": group[group["is_observed"]]["predicted"].iloc[-1] if any(group["is_observed"]) else None,
+                        "current_value": last_measured[marker_name],
                         "slope_per_year": group["slope_per_year"].iloc[0],
                     })
 

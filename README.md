@@ -11,9 +11,11 @@
 | | |
 |---|---|
 | Stage | Paused. The data ends in April 2026 (see [Data Sources](#-data-sources)) and nothing has been added since |
-| Works today | Derived metrics, charts and the interactive pages build from the committed files (25 Dec 2026, Python 3.12, pandas 2.3, plotly 7.3) |
+| Works today | Derived metrics, charts and the interactive pages build from the committed files (25 Dec 2026, Python 3.12, pandas 3.1, plotly 7.3) |
+| Corrected on 25 Dec 2026 | Until then the creatinine charts also showed the BUN/creatinine ratio (13) as a creatinine value, and AST and ALT were missing on the interactive page and in the projections. The tables in `data/` were right |
+| Not yet | The "Stress vs Recovery" charts are empty, because `etl.py` found no stress values in the Garmin files |
 | Not run | `etl.py`, because the raw Garmin files are not in the repository |
-| Last checked | 25 Dec 2026, by an AI agent; no person has checked this |
+| Last checked | 25 Dec 2026, by an AI agent (scripts, `tests/`, a look at every chart); no person has checked this |
 
 ---
 

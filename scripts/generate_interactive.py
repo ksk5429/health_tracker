@@ -38,6 +38,12 @@ LAYOUT_DEFAULTS = dict(
     margin=dict(l=50, r=30, t=50, b=40),
 )
 
+# The grid colours above reach only the first panel of a figure, these reach all of them
+pio.templates["dark_grid"] = go.layout.Template(layout=dict(
+    xaxis=LAYOUT_DEFAULTS["xaxis"], yaxis=LAYOUT_DEFAULTS["yaxis"],
+))
+pio.templates.default = "plotly+dark_grid"
+
 
 def fig_to_div(fig, div_id):
     """Convert a Plotly figure to an HTML div string (no full page wrapper)."""
@@ -241,7 +247,7 @@ def build_blood_fig():
 
     for i, (marker_prefix, title, ref_lines) in enumerate(panels):
         r, c = i // 5 + 1, i % 5 + 1
-        sub = df_num[df_num["marker"].str.contains(marker_prefix, case=False, na=False)]
+        sub = df_num[df_num["marker"].str.startswith(marker_prefix, na=False)]
         if len(sub) == 0:
             continue
         color = SEQ[i % len(SEQ)]
@@ -839,6 +845,8 @@ document.querySelectorAll('.tab').forEach(tab => {{
 
     (OUT / "index.html").write_text(html, encoding="utf-8")
     print("  index.html (single-page dashboard)")
+    figs["blood"].write_html(OUT / "blood_tests.html", include_plotlyjs="cdn")
+    print("  blood_tests.html")
 
 
 def main():
