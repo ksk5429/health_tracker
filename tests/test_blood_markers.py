@@ -76,6 +76,27 @@ class BloodMarkers(unittest.TestCase):
         _, alerts = derived_metrics.compute_blood_trajectories(rising)
         self.assertEqual([day.strftime("%Y-%m-%d") for day in alerts["projected_crossing_date"]], ["2025-07-03"])
 
+    def test_every_line_of_the_charts_can_raise_an_alert(self):
+        """Values that stay beyond a limit, or cross it, are named; the limit is a line of the charts."""
+        for marker, lines in derived_metrics.REFERENCE_LINES.items():
+            limits = derived_metrics.CLINICAL_THRESHOLDS.get(marker, {})
+            side = "upper" if "upper" in limits else "lower"
+            with self.subTest(marker=marker):
+                self.assertIn(limits.get(side), [value for value, _ in lines])
+                beyond = limits[side] * (1.1 if side == "upper" else 0.9)
+                constant = pd.DataFrame({"date": pd.to_datetime(["2024-01-01", "2025-01-01", "2026-01-01"]),
+                                         "value": beyond, "marker": marker, "is_numeric": True})
+                _, alerts = derived_metrics.compute_blood_trajectories(constant)
+                self.assertEqual(list(alerts["threshold"]), [limits[side]])
+
+    def test_a_marker_of_one_day_gets_no_line(self):
+        rows = [("2024-01-01", 1.0, "GAMMA-GT"), ("2025-01-01", 2.0, "GAMMA-GT"),
+                ("2025-01-01", 5.0, "FBS"), ("2025-01-01", 6.0, "FBS")]
+        table = pd.DataFrame(rows, columns=["date", "value", "marker"]).assign(is_numeric=True)
+        table["date"] = pd.to_datetime(table["date"])
+        projections, _ = derived_metrics.compute_blood_trajectories(table)
+        self.assertEqual(set(projections["marker"]), {"GAMMA-GT"})
+
     def test_a_marker_keeps_its_history_under_a_new_name(self):
         """The report of April 2026 writes uric acid and vitamin D in Korean."""
         projections, _ = derived_metrics.compute_blood_trajectories(TABLE)

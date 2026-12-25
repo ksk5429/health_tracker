@@ -234,6 +234,7 @@ CLINICAL_THRESHOLDS = {
     "GPT (ALT)": {"upper": 40, "label": "Liver concern"},
     "GAMMA-GT": {"upper": 50, "label": "Elevated"},
     "FBS": {"upper": 100, "label": "Pre-diabetic"},
+    "HEMOGLOBIN": {"lower": 13.5, "label": "Low"},
 }
 
 # The lines in all blood charts. Cholesterol: ATP III (NIH publication 01-3305). HbA1c and glucose: ADA.
@@ -273,7 +274,7 @@ def compute_blood_trajectories(blood_df):
     proj_dates = ref_date + pd.to_timedelta(proj_days, unit="D")
 
     results = []
-    markers = df.groupby("marker").filter(lambda g: g["value"].nunique() >= 2)
+    markers = df.groupby("marker").filter(lambda g: g["days"].nunique() >= 2)  # a line needs two days
 
     for marker_name, group in markers.groupby("marker"):
         if len(group) < 2:

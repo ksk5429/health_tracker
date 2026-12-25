@@ -769,7 +769,8 @@ def chart_blood_trajectories():
     ]
 
     fig, axes = plt.subplots(2, 3, figsize=(18, 9))
-    fig.suptitle("Blood Biomarker Trajectories: a straight line through 3 or 4 values, extended by 12 months",
+    fig.suptitle("Blood Biomarker Trajectories: a straight line through 3 or 4 values, "
+                 f"extended to {proj['date'].max():%B %Y}",
                  fontsize=14, fontweight="bold", color=COLORS["accent"], y=0.98)
 
     for idx, (ax, (prefix, title, ylim)) in enumerate(zip(axes.flatten(), key_markers)):
