@@ -17,6 +17,8 @@ from matplotlib.patches import FancyBboxPatch
 from matplotlib.gridspec import GridSpec
 from datetime import timedelta
 
+from derived_metrics import REFERENCE_LINES
+
 ROOT = Path(__file__).resolve().parent.parent
 PROCESSED = ROOT / "data" / "processed"
 CHARTS = ROOT / "dashboard" / "charts"
@@ -254,26 +256,20 @@ def chart_blood_tests():
 
     # Key biomarkers to track
     panels = [
-        ("TOTAL CHOLESTEROL(mg/dL)", "Total Cholesterol", COLORS["accent"], (100, 250),
-         [(200, "Desirable", COLORS["green"]), (240, "Borderline", COLORS["orange"])]),
-        ("LDL CHOLESTEROL(mg/dL)", "LDL Cholesterol", COLORS["red"], (50, 180),
-         [(100, "Optimal", COLORS["green"]), (130, "Near-optimal", COLORS["orange"])]),
-        ("HDL CHOLESTEROL(mg/dL)", "HDL Cholesterol", COLORS["green"], (30, 90),
-         [(40, "Low risk", COLORS["orange"]), (60, "Protective", COLORS["green"])]),
-        ("CREATININE (mg/dL)", "Creatinine", COLORS["orange"], (0.5, 1.8),
-         [(1.2, "Upper normal", COLORS["orange"])]),
-        ("HbA1c", "HbA1c (%)", COLORS["purple"], (4, 7),
-         [(5.7, "Pre-diabetic", COLORS["orange"]), (6.5, "Diabetic", COLORS["red"])]),
-        ("GOT (AST) (IU/L)", "AST (Liver)", COLORS["cyan"], (0, 60),
-         [(40, "Upper normal", COLORS["orange"])]),
+        ("TOTAL CHOLESTEROL", "Total Cholesterol (mg/dL)", COLORS["accent"], (100, 250)),
+        ("LDL CHOLESTEROL", "LDL Cholesterol (mg/dL)", COLORS["red"], (50, 180)),
+        ("HDL CHOLESTEROL", "HDL Cholesterol (mg/dL)", COLORS["green"], (30, 90)),
+        ("CREATININE", "Creatinine (mg/dL)", COLORS["purple"], (0.5, 1.8)),
+        ("HbA1c", "HbA1c (%)", COLORS["pink"], (4, 7)),
+        ("GOT (AST)", "AST (IU/L)", COLORS["cyan"], (0, 60)),
     ]
 
     fig, axes = plt.subplots(2, 3, figsize=(18, 9))
     fig.suptitle("Blood Test Biomarkers", fontsize=16, fontweight="bold",
                  color=COLORS["accent"], y=0.98)
 
-    for ax, (marker, title, color, ylim, ref_lines) in zip(axes.flatten(), panels):
-        sub = df_num[df_num["marker"].str.startswith(marker.split("(")[0].strip(), na=False)]
+    for ax, (marker, title, color, ylim) in zip(axes.flatten(), panels):
+        sub = df_num[df_num["marker"].str.startswith(marker, na=False)]
         if len(sub) == 0:
             ax.text(0.5, 0.5, "No data", transform=ax.transAxes, ha="center", va="center",
                     color=COLORS["text_dim"])
@@ -282,12 +278,12 @@ def chart_blood_tests():
 
         ax.plot(sub["date"], sub["value"], "o-", color=color, markersize=10, linewidth=2.5, zorder=5)
         for x, y in zip(sub["date"], sub["value"]):
-            ax.annotate(f"{y:.1f}", (x, y), textcoords="offset points", xytext=(0, 12),
+            ax.annotate(f"{y:g}", (x, y), textcoords="offset points", xytext=(0, 12),
                         ha="center", fontsize=9, fontweight="bold", color=color)
-        for ref_val, ref_label, ref_color in ref_lines:
-            ax.axhline(y=ref_val, color=ref_color, linestyle="--", alpha=0.4, linewidth=1)
-            ax.text(ax.get_xlim()[1], ref_val, f" {ref_label}", va="center", fontsize=7,
-                    color=ref_color, alpha=0.7)
+        for ref_val, ref_label in REFERENCE_LINES[marker]:
+            ax.axhline(y=ref_val, color=COLORS["orange"], linestyle="--", alpha=0.5, linewidth=1)
+            ax.text(1, ref_val, f" {ref_label}", va="center", fontsize=8,
+                    color=COLORS["orange"], transform=ax.get_yaxis_transform())
         ax.set_title(title, fontsize=11, fontweight="bold", pad=8)
         ax.set_ylim(ylim)
         ax.grid(True, alpha=0.15)
@@ -764,19 +760,19 @@ def chart_blood_trajectories():
     blood_num["value"] = pd.to_numeric(blood_num["value"], errors="coerce")
 
     key_markers = [
-        ("TOTAL CHOLESTEROL", "Total Cholesterol", (100, 260), [(200, "Desirable")]),
-        ("LDL CHOLESTEROL", "LDL Cholesterol", (50, 180), [(100, "Optimal"), (130, "Borderline")]),
-        ("CREATININE", "Creatinine", (0.8, 1.6), [(1.3, "CKD concern")]),
-        ("HbA1c", "HbA1c", (4.5, 6.5), [(5.7, "Pre-diabetic")]),
-        ("GOT (AST)", "AST", (10, 55), [(40, "Upper normal")]),
-        ("GPT (ALT)", "ALT", (10, 55), [(40, "Upper normal")]),
+        ("TOTAL CHOLESTEROL", "Total Cholesterol (mg/dL)", (100, 260)),
+        ("LDL CHOLESTEROL", "LDL Cholesterol (mg/dL)", (50, 180)),
+        ("CREATININE", "Creatinine (mg/dL)", (0.8, 1.6)),
+        ("HbA1c", "HbA1c (%)", (4.4, 6.6)),
+        ("GOT (AST)", "AST (IU/L)", (10, 55)),
+        ("GPT (ALT)", "ALT (IU/L)", (10, 55)),
     ]
 
     fig, axes = plt.subplots(2, 3, figsize=(18, 9))
-    fig.suptitle("Blood Biomarker Trajectories — 12-Month Projection",
+    fig.suptitle("Blood Biomarker Trajectories: a straight line through 3 or 4 values, extended by 12 months",
                  fontsize=14, fontweight="bold", color=COLORS["accent"], y=0.98)
 
-    for idx, (ax, (prefix, title, ylim, ref_lines)) in enumerate(zip(axes.flatten(), key_markers)):
+    for idx, (ax, (prefix, title, ylim)) in enumerate(zip(axes.flatten(), key_markers)):
         color = COLORS["gradient"][idx % len(COLORS["gradient"])]
         all_dates = []
 
@@ -786,7 +782,7 @@ def chart_blood_trajectories():
             ax.plot(obs["date"], obs["value"], "o", color=color, markersize=10, zorder=5)
             all_dates.extend(obs["date"].tolist())
             for x, y in zip(obs["date"], obs["value"]):
-                ax.annotate(f"{y:.1f}", (x, y), textcoords="offset points", xytext=(0, 10),
+                ax.annotate(f"{y:g}", (x, y), textcoords="offset points", xytext=(0, 10),
                             ha="center", fontsize=8, fontweight="bold", color=color)
 
         # Projected future
@@ -810,10 +806,10 @@ def chart_blood_trajectories():
             ax.set_xlim(xmin, xmax)
 
         # Reference lines (placed after xlim is set)
-        for ref_val, ref_label in ref_lines:
-            ax.axhline(y=ref_val, color=COLORS["orange"], linestyle=":", alpha=0.5)
-            ax.text(0.98, ref_val, f" {ref_label}", va="center", fontsize=7,
-                    color=COLORS["orange"], alpha=0.7, transform=ax.get_yaxis_transform())
+        for ref_val, ref_label in REFERENCE_LINES[prefix]:
+            ax.axhline(y=ref_val, color=COLORS["orange"], linestyle=":", alpha=0.6)
+            ax.text(1, ref_val, f" {ref_label}", va="center", fontsize=8,
+                    color=COLORS["orange"], transform=ax.get_yaxis_transform())
 
         ax.set_title(title, fontsize=11, fontweight="bold", pad=8)
         ax.set_ylim(ylim)

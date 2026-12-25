@@ -15,6 +15,8 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 import plotly.io as pio
 
+from derived_metrics import REFERENCE_LINES
+
 ROOT = Path(__file__).resolve().parent.parent
 PROCESSED = ROOT / "data" / "processed"
 OUT = ROOT / "dashboard" / "interactive"
@@ -229,23 +231,23 @@ def build_blood_fig():
     df_num["value"] = pd.to_numeric(df_num["value"], errors="coerce")
 
     panels = [
-        ("TOTAL CHOLESTEROL", "Total Cholesterol", [(200, "Desirable"), (240, "Borderline")]),
-        ("LDL CHOLESTEROL", "LDL Cholesterol", [(100, "Optimal"), (130, "Near-optimal")]),
-        ("HDL CHOLESTEROL", "HDL Cholesterol", [(40, "Low risk"), (60, "Protective")]),
-        ("CREATININE", "Creatinine", [(1.2, "Upper normal")]),
-        ("HbA1c", "HbA1c (%)", [(5.7, "Pre-diabetic"), (6.5, "Diabetic")]),
-        ("GOT (AST)", "AST (Liver)", [(40, "Upper normal")]),
-        ("GPT (ALT)", "ALT (Liver)", [(40, "Upper normal")]),
-        ("GAMMA-GT", "GGT", [(50, "Upper normal")]),
-        ("FBS", "Fasting Glucose", [(100, "Pre-diabetic"), (126, "Diabetic")]),
-        ("HEMOGLOBIN", "Hemoglobin", [(13.5, "Low normal")]),
+        ("TOTAL CHOLESTEROL", "Total Cholesterol (mg/dL)"),
+        ("LDL CHOLESTEROL", "LDL Cholesterol (mg/dL)"),
+        ("HDL CHOLESTEROL", "HDL Cholesterol (mg/dL)"),
+        ("CREATININE", "Creatinine (mg/dL)"),
+        ("HbA1c", "HbA1c (%)"),
+        ("GOT (AST)", "AST (IU/L)"),
+        ("GPT (ALT)", "ALT (IU/L)"),
+        ("GAMMA-GT", "GGT (IU/L)"),
+        ("FBS", "Fasting Glucose (mg/dL)"),
+        ("HEMOGLOBIN", "Hemoglobin (g/dL)"),
     ]
 
     fig = make_subplots(rows=2, cols=5,
                         subplot_titles=[p[1] for p in panels],
                         vertical_spacing=0.18, horizontal_spacing=0.05)
 
-    for i, (marker_prefix, title, ref_lines) in enumerate(panels):
+    for i, (marker_prefix, title) in enumerate(panels):
         r, c = i // 5 + 1, i % 5 + 1
         sub = df_num[df_num["marker"].str.startswith(marker_prefix, na=False)]
         if len(sub) == 0:
@@ -253,16 +255,19 @@ def build_blood_fig():
         color = SEQ[i % len(SEQ)]
         fig.add_trace(go.Scatter(
             x=sub["date"], y=sub["value"], mode="lines+markers+text",
-            text=[f"{v:.1f}" for v in sub["value"]], textposition="top center",
+            text=[f"{v:g}" for v in sub["value"]], textposition="top center",
             textfont=dict(size=9, color=color),
             marker=dict(size=10, color=color, line=dict(width=1, color=COLORS["bg"])),
             line=dict(color=color, width=2.5),
             name=title, showlegend=False,
-            hovertemplate=f"<b>{title}</b><br>%{{x|%b %Y}}: %{{y:.1f}}<extra></extra>",
+            hovertemplate=f"<b>{title}</b><br>%{{x|%b %Y}}: %{{y}}<extra></extra>",
         ), row=r, col=c)
-        for ref_val, ref_label in ref_lines:
+        for ref_val, ref_label in REFERENCE_LINES[marker_prefix]:
+            distance = (sub["value"] - ref_val).abs()
+            side = "left" if distance.iloc[0] > distance.iloc[1:].min() else "right"  # away from the data
             fig.add_hline(y=ref_val, line=dict(color=COLORS["orange"], width=1, dash="dash"),
                           annotation=dict(text=ref_label, font=dict(size=8, color=COLORS["dim"])),
+                          annotation_position=f"top {side}",
                           row=r, col=c)
 
     fig.update_layout(

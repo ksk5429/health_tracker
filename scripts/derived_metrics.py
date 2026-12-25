@@ -218,7 +218,7 @@ def compute_zscores(df):
 # Clinical thresholds (sources: AHA, KDIGO, ADA):
 #   LDL > 130 mg/dL (borderline high)
 #   HDL < 40 mg/dL (low, risk factor)
-#   Creatinine > 1.3 mg/dL (possible CKD stage 2)
+#   Creatinine > 1.3 mg/dL (above the usual range of men, MedlinePlus)
 #   HbA1c > 5.7% (pre-diabetic)
 #   eGFR < 60 (CKD stage 3)
 #   AST/ALT > 40 IU/L (liver concern)
@@ -228,13 +228,31 @@ CLINICAL_THRESHOLDS = {
     "LDL CHOLESTEROL": {"upper": 130, "label": "Borderline high"},
     "TOTAL CHOLESTEROL": {"upper": 200, "label": "Desirable limit"},
     "HDL CHOLESTEROL": {"lower": 40, "label": "Low (risk factor)"},
-    "CREATININE": {"upper": 1.3, "label": "Possible CKD"},
+    "CREATININE": {"upper": 1.3, "label": "Above the usual range"},
     "HbA1c": {"upper": 5.7, "label": "Pre-diabetic"},
     "GOT (AST)": {"upper": 40, "label": "Liver concern"},
     "GPT (ALT)": {"upper": 40, "label": "Liver concern"},
     "GAMMA-GT": {"upper": 50, "label": "Elevated"},
     "FBS": {"upper": 100, "label": "Pre-diabetic"},
 }
+
+# The lines in all blood charts. Cholesterol: ATP III (NIH publication 01-3305). HbA1c and glucose: ADA.
+# Creatinine: MedlinePlus, men. The others are common limits; they differ between laboratories.
+REFERENCE_LINES = {
+    "TOTAL CHOLESTEROL": [(200, "desirable below 200"), (240, "high from 240")],
+    "LDL CHOLESTEROL": [(100, "optimal below 100"), (130, "borderline high from 130")],
+    "HDL CHOLESTEROL": [(40, "low below 40"), (60, "protective from 60")],
+    "CREATININE": [(1.3, "upper normal 1.3")],
+    "HbA1c": [(5.7, "pre-diabetic from 5.7"), (6.5, "diabetic from 6.5")],
+    "GOT (AST)": [(40, "upper normal 40")],
+    "GPT (ALT)": [(40, "upper normal 40")],
+    "GAMMA-GT": [(50, "upper normal 50")],
+    "FBS": [(100, "pre-diabetic from 100"), (126, "diabetic from 126")],
+    "HEMOGLOBIN": [(13.5, "lower normal 13.5")],
+}
+
+# The report of April 2026 has new names for two markers
+RENAMED = {"요산 (Uric Acid) (mg/dL)": "URIC ACID(mg/dL)", "비타민D (ng/mL)": "VITAMIN D (ng/mL)"}
 
 
 def compute_blood_trajectories(blood_df):
@@ -243,6 +261,7 @@ def compute_blood_trajectories(blood_df):
     df = df[df["is_numeric"] == True].copy()
     df["value"] = pd.to_numeric(df["value"], errors="coerce")
     df = df.dropna(subset=["value"])
+    df["marker"] = df["marker"].replace(RENAMED)
 
     # Convert dates to numeric (days from first measurement)
     ref_date = df["date"].min()
@@ -300,40 +319,26 @@ def compute_blood_trajectories(blood_df):
     # Flag threshold crossings
     last_measured = df.sort_values("date").groupby("marker")["value"].last()
     alerts = []
+    days = np.arange(proj_days[-1] + 1)
+    to_come = days > (last_date - ref_date).days
     for marker_name, group in proj_df.groupby("marker"):
+        line = group["predicted"].iloc[0] + group["slope_per_year"].iloc[0] / 365 * days
         # Check each known threshold
         for thresh_key, thresh_info in CLINICAL_THRESHOLDS.items():
             if not marker_name.startswith(thresh_key):
                 continue
-
-            future = group[group["date"] > last_date]
-            if future.empty:
-                continue
-
-            if "upper" in thresh_info:
-                crossings = future[future["predicted"] > thresh_info["upper"]]
-                if not crossings.empty:
-                    cross_date = crossings["date"].iloc[0]
+            for side, direction in (("upper", "above"), ("lower", "below")):
+                if side not in thresh_info:
+                    continue
+                limit = thresh_info[side]
+                beyond = line > limit if side == "upper" else line < limit
+                if beyond[to_come].any():
                     alerts.append({
                         "marker": marker_name,
-                        "threshold": thresh_info["upper"],
+                        "threshold": limit,
                         "threshold_label": thresh_info["label"],
-                        "direction": "above",
-                        "projected_crossing_date": cross_date,
-                        "current_value": last_measured[marker_name],
-                        "slope_per_year": group["slope_per_year"].iloc[0],
-                    })
-
-            if "lower" in thresh_info:
-                crossings = future[future["predicted"] < thresh_info["lower"]]
-                if not crossings.empty:
-                    cross_date = crossings["date"].iloc[0]
-                    alerts.append({
-                        "marker": marker_name,
-                        "threshold": thresh_info["lower"],
-                        "threshold_label": thresh_info["label"],
-                        "direction": "below",
-                        "projected_crossing_date": cross_date,
+                        "direction": direction,
+                        "projected_crossing_date": ref_date + pd.Timedelta(days=int(beyond.argmax())),
                         "current_value": last_measured[marker_name],
                         "slope_per_year": group["slope_per_year"].iloc[0],
                     })
@@ -492,8 +497,9 @@ def main():
     print(f"  Blood Trajectories: {n_markers} markers projected, {len(alerts)} threshold alerts")
     if len(alerts) > 0:
         for _, a in alerts.iterrows():
-            print(f"    ! {a['marker']}: trending {a['direction']} {a['threshold']} "
-                  f"({a['threshold_label']}) by {a['projected_crossing_date'].strftime('%b %Y')}")
+            print(f"    ! {a['marker']}: fitted line {a['direction']} {a['threshold']} "
+                  f"({a['threshold_label']}) from {a['projected_crossing_date'].strftime('%b %Y')}, "
+                  f"last value {a['current_value']}")
 
     # 5. Body Recomposition
     recomp = compute_recomposition(dexa)

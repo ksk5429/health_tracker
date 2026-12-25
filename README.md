@@ -12,7 +12,7 @@
 |---|---|
 | Stage | Paused. The data ends in April 2026 (see [Data Sources](#-data-sources)) and nothing has been added since |
 | Works today | Derived metrics, charts and the interactive pages build from the committed files (25 Dec 2026, Python 3.12, pandas 3.1, plotly 7.3) |
-| Corrected on 25 Dec 2026 | Until then the creatinine charts also showed the BUN/creatinine ratio (13) as a creatinine value, and AST and ALT were missing on the interactive page and in the projections. The tables in `data/` were right |
+| Corrected on 25 Dec 2026 | Until then the creatinine charts also showed the BUN/creatinine ratio (13) as a creatinine value, and AST and ALT were missing on the interactive page and in the projections. Some limits had wrong names: total cholesterol of 240 is "high", not "borderline", and HDL below 40 is the risk, not a "low risk". The limit for creatinine was 1.2 in one chart and 1.3 in another, and 1.28 was printed as 1.3. The blood values in `data/` were right |
 | Not yet | The "Stress vs Recovery" charts are empty, because `etl.py` found no stress values in the Garmin files |
 | Not run | `etl.py`, because the raw Garmin files are not in the repository |
 | Last checked | 25 Dec 2026, by an AI agent (scripts, `tests/`, a look at every chart); no person has checked this |
@@ -66,6 +66,8 @@ Nightly sleep stages (deep, light, REM), sleep scoring, HRV trends, and body bat
 
 4 comprehensive blood panels (Jun 2023 → Apr 2026): lipid profile, metabolic markers, liver/kidney function, thyroid.
 
+The limits for cholesterol are those of [ATP III](https://www.nhlbi.nih.gov/files/docs/guidelines/atglance.pdf) (NIH, 2001), and the one for creatinine is the upper end for men at [MedlinePlus](https://medlineplus.gov/ency/article/003475.htm). Limits differ between laboratories.
+
 ![Blood Biomarkers](dashboard/charts/04_blood_biomarkers.png)
 
 ---
@@ -110,7 +112,7 @@ Does yesterday's X predict today's Y? Strongest finding: HRV → next-day Restin
 
 ### Blood Biomarker Trajectories (12-month projection)
 
-OLS fit with prediction intervals. Flags markers trending toward clinical thresholds.
+A straight line through the measured values with its 95 % prediction interval. It rests on 3 or 4 values, so the intervals are wide: read it as a question for the next blood test, not as a forecast. `data/processed/derived_blood_alerts.csv` names the markers whose line lies beyond a limit.
 
 ![Blood Trajectories](dashboard/charts/12_blood_trajectories.png)
 
